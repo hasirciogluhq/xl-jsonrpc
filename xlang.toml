@@ -1,0 +1,6 @@
+[package]
+name = "github.com/hasirciogluhq/xl-jsonrpc"
+description = "JSON-RPC 2.0 messages and Content-Length framing for xlang"
+root = "src"
+
+[dependencies]

@@ -1,0 +1,99 @@
+// message: JSON-RPC 2.0 messages: reading the members of one, and writing requests,
+// notifications and responses.
+//
+// The library does not build a JSON tree. A message stays its text, and a member is read by JSON
+// Pointer (RFC 6901) when it is needed; `params`, `result` and an `id` are handed on as raw JSON
+// text, so an `id` goes back exactly as it came (a number or a string).
+// https://www.jsonrpc.org/specification
+// https://www.rfc-editor.org/rfc/rfc6901
+from "std" import String, JsonWriter, jsonPointerGet, jsonText, jsonValid, format
+
+// Error codes of the specification (section 5.1).
+export const PARSE_ERROR: i64 = -32700
+export const INVALID_REQUEST: i64 = -32600
+export const METHOD_NOT_FOUND: i64 = -32601
+export const INVALID_PARAMS: i64 = -32602
+export const INTERNAL_ERROR: i64 = -32603
+
+/// What a message is (section 4: a request has a `method` and an `id`, a notification a `method`
+/// and no `id`, a response an `id` and a `result` or an `error`).
+export enum Kind: i32 {
+    Request
+    Notification
+    Response
+    Invalid
+}
+
+/// One received message: its text, and the members every message is sorted by.
+export class Message {
+    text: String
+    kind: Kind
+    method: String ///< empty for a response
+    id: String     ///< raw JSON (`1`, `"a"`); empty for a notification
+
+    /// Reads the members of `text`; `kind` is Invalid when it is not a JSON object of one of the
+    /// three shapes.
+    fn init(self, text: String) {
+        self.text = text
+        self.kind = Kind.Invalid
+        if !jsonValid(&self.text) || !self.text.trim().startsWith("{") { return }
+        self.method = self.string("/method")
+        self.id = self.raw("/id")
+        if self.method.length() != 0 {
+            self.kind = self.id.length() == 0 ? Kind.Notification : Kind.Request
+        } else if self.id.length() != 0 && (self.raw("/result").length() != 0 || self.raw("/error").length() != 0) {
+            self.kind = Kind.Response
+        }
+    }
+
+    /// The raw JSON at the pointer `ptr` (`/params/textDocument/uri`); empty when it is absent.
+    fn raw(self, ptr: str) -> String {
+        local p = String(ptr)
+        local s = jsonPointerGet(&self.text, &p)
+        return self.text.slice(s.at, s.end - s.at)
+    }
+
+    /// The decoded JSON string at `ptr`; empty when it is absent or not a string.
+    fn string(self, ptr: str) -> String {
+        local p = String(ptr)
+        local s = jsonPointerGet(&self.text, &p)
+        return jsonText(&self.text, s.at, s.end)
+    }
+
+    /// The raw `params`, or `null` when there are none.
+    fn params(self) -> String {
+        local p = self.raw("/params")
+        return p.length() == 0 ? String("null") : p
+    }
+}
+
+/// A JSON string literal of `s` (quoted and escaped).
+export fn quote(s: str) -> String {
+    local w = JsonWriter()
+    w.valueString(s)
+    return w.out.clone()
+}
+
+/// A request of `method` with the raw JSON `id` and `params`.
+export fn request(id: str, method: str, params: str) -> String {
+    local m = quote(method)
+    return format("{{\"jsonrpc\":\"2.0\",\"id\":{},\"method\":{},\"params\":{}}}", id, &m, params)
+}
+
+/// A notification of `method` with the raw JSON `params`.
+export fn notification(method: str, params: str) -> String {
+    local m = quote(method)
+    return format("{{\"jsonrpc\":\"2.0\",\"method\":{},\"params\":{}}}", &m, params)
+}
+
+/// A response to the request `id` (raw JSON) with the raw JSON `result`.
+export fn response(id: str, result: str) -> String {
+    return format("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)
+}
+
+/// An error response to the request `id` (raw JSON; `null` when the id could not be read).
+export fn errorResponse(id: str, code: i64, message: str) -> String {
+    local m = quote(message)
+    return format("{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":{},\"message\":{}}}}}",
+        id.len == 0 ? "null" : id, code, &m)
+}

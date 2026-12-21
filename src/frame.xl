@@ -1,0 +1,47 @@
+// frame: the `Content-Length` framing of JSON-RPC over a byte stream, as LSP and DAP use it.
+//
+// A message is a header block and a JSON body. The header is `Name: value` lines (CRLF or LF)
+// ended by an empty line; `Content-Length` (the body size in bytes) is required, other headers
+// (`Content-Type`) are skipped. Header names are case-insensitive.
+// https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#baseProtocol
+from "std" import String, Option, Stream, toU64, format, trim
+
+/// The body of the next message on `input`; None at end-of-file, on a header block without a
+/// usable `Content-Length`, or when the stream ends inside the body.
+export fn readMessage(input: *Stream) -> Option<String> {
+    local length: u64 = 0
+    local seen = false
+    while true {
+        local line = input.readLine()
+        if line.isNone() { return Option.None }
+        local text = line.unwrap()
+        if text.length() == 0 { break }
+        local colon = text.find(":")
+        if colon < 0 { continue }
+        if text.slice(0, colon as usize).equalsIgnoreCase("Content-Length") {
+            local value = trim(text.slice(colon as usize + 1, text.length() - colon as usize - 1).asStr())
+            seen = toU64(&value, &length)
+        }
+    }
+    if !seen { return Option.None }
+    while (input.pending.length() as u64) < length {
+        if input.fill() <= 0 { return Option.None }
+    }
+    local n = length as usize
+    local body = input.pending.slice(0, n)
+    input.pending = input.pending.slice(n, input.pending.length() - n)
+    return Option.Some(body)
+}
+
+/// `body` with its `Content-Length` header, ready to write.
+export fn frame(body: *String) -> String {
+    local out = format("Content-Length: {}\r\n\r\n", body.length() as u64)
+    out.append(body)
+    return out
+}
+
+/// Writes `body` framed to `output`; false when the write fails.
+export fn writeMessage(output: *Stream, body: *String) -> bool {
+    local framed = frame(body)
+    return output.write(&framed)
+}

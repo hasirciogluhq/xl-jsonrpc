@@ -1,0 +1,32 @@
+name: ci
+
+# Runs the unit suites on Linux with the released toolchain pinned in toolchain.env.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            host: linux_amd64
+          - os: ubuntu-24.04-arm
+            host: linux_arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/toolchain.sh ${{ matrix.host }} "$RUNNER_TEMP/tc"
+      - name: Unit
+        run: test/unit/run.sh "$XLC"

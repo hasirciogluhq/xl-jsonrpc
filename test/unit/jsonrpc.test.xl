@@ -1,0 +1,54 @@
+// jsonrpc: framing and messages. Nothing here reaches the OS: the stream reads only its pending
+// bytes.
+from "std" import String, Stream
+from "std/testing" import Suite, T, suiteInit, test, suiteRun, expectTrue, expectEqStr
+from "jsonrpc" import readMessage, frame, Message, Kind, quote, request, notification, response, errorResponse,
+    METHOD_NOT_FOUND
+
+@entry fn main() -> i32 {
+    local s = Suite { }
+    suiteInit(&s)
+    test(&s, "frame and read", frameAndRead)
+    test(&s, "kinds", kinds)
+    test(&s, "members", members)
+    test(&s, "writers", writers)
+    return suiteRun(&s)
+}
+
+fn frameAndRead(t: *T) {
+    local body = String("{\"id\":1}")
+    expectEqStr(t, frame(&body).asStr(), "Content-Length: 8\r\n\r\n{\"id\":1}")
+    local input = Stream(-1, false)
+    input.pending = String("Content-Type: x\r\ncontent-length: 2\r\n\r\n{}Content-Length: 8\n\n{\"id\":1}Content-Length: 9\r\n\r\n{}")
+    expectEqStr(t, readMessage(&input).unwrap().asStr(), "{}")
+    expectEqStr(t, readMessage(&input).unwrap().asStr(), "{\"id\":1}")
+    expectTrue(t, readMessage(&input).isNone()) // the body ends early
+}
+
+fn kinds(t: *T) {
+    expectTrue(t, Message(String("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"a\"}")).kind == Kind.Request)
+    expectTrue(t, Message(String("{\"jsonrpc\":\"2.0\",\"method\":\"a\"}")).kind == Kind.Notification)
+    expectTrue(t, Message(String("{\"jsonrpc\":\"2.0\",\"id\":\"x\",\"result\":null}")).kind == Kind.Response)
+    expectTrue(t, Message(String("{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":1,\"message\":\"m\"}}")).kind == Kind.Response)
+    expectTrue(t, Message(String("[1]")).kind == Kind.Invalid)
+    expectTrue(t, Message(String("{\"id\":")).kind == Kind.Invalid)
+}
+
+fn members(t: *T) {
+    local m = Message(String("{\"id\":\"a\\\"b\",\"method\":\"m/x\",\"params\":{\"n\":[1,2]}}"))
+    expectEqStr(t, m.id.asStr(), "\"a\\\"b\"")
+    expectEqStr(t, m.method.asStr(), "m/x")
+    expectEqStr(t, m.raw("/params/n/1").asStr(), "2")
+    expectEqStr(t, m.raw("/missing").asStr(), "")
+    expectEqStr(t, m.params().asStr(), "{\"n\":[1,2]}")
+    expectEqStr(t, Message(String("{\"method\":\"a\"}")).params().asStr(), "null")
+}
+
+fn writers(t: *T) {
+    expectEqStr(t, quote("a\"\n").asStr(), "\"a\\\"\\n\"")
+    expectEqStr(t, request("1", "init", "{}").asStr(), "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"init\",\"params\":{}}")
+    expectEqStr(t, notification("exit", "null").asStr(), "{\"jsonrpc\":\"2.0\",\"method\":\"exit\",\"params\":null}")
+    expectEqStr(t, response("\"x\"", "null").asStr(), "{\"jsonrpc\":\"2.0\",\"id\":\"x\",\"result\":null}")
+    expectEqStr(t, errorResponse("", METHOD_NOT_FOUND, "no").asStr(),
+        "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32601,\"message\":\"no\"}}")
+}

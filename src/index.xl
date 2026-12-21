@@ -1,0 +1,6 @@
+// xl-jsonrpc: JSON-RPC 2.0 for xlang.
+//
+//   frame    `Content-Length` framing over a `Stream` (LSP, DAP)
+//   message  reading a message by JSON Pointer; writing requests, notifications and responses
+export * from "frame"
+export * from "message"
