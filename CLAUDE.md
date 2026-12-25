@@ -8,7 +8,7 @@
 - Repo content is English (code, comments, docs, commits). User chat is Turkish.
 - Modern, compact xlang (`hasirciogluhq/xlang` CLAUDE.md): `String`/`Vec<T>` over raw pointers, no module prefix in names.
 - The README API and layout tables match `src/` in the same change.
-- Unit tests (`test/unit/*.test.xl`, `test/unit/run.sh`) reach no OS call.
-- Releases: release-please on `main`, Conventional Commits; the manifest and `CHANGELOG.md` are set by release-please only. CI uses the toolchain pinned in `toolchain.env`.
+- Unit tests (`test/unit/*.test.xl`, run with `xl test`) import the package by its full name and reach no OS call.
+- Releases: release-please on `main`, Conventional Commits; the manifest and `CHANGELOG.md` are set by release-please only. CI and releases call the shared workflows of xlang (`ci-v0`).
 - File edits use the built-in Read/Edit/Write tools.
 - **Never add `Co-Authored-By` trailers, "Authored by Claude" or any "Generated with Claude Code"** line to commits, PRs or files in this repo.

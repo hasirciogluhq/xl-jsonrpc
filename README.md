@@ -61,21 +61,19 @@ from "github.com/hasirciogluhq/xl-jsonrpc" import readMessage, writeMessage, Mes
 | `src/index.xl` | The package entry: re-exports the modules below |
 | `src/frame.xl` | `Content-Length` framing |
 | `src/message.xl` | Messages: reading and writing |
-| `test/unit/` | Unit suites (`*.test.xl`, run with `run.sh`) |
+| `test/unit/` | Unit suites (`*.test.xl`) |
 
 ## Test
 
 ```bash
-test/unit/run.sh [path/to/xlc]
+xl test
 ```
-
-`XLANG_STD` points the script at the standard library.
 
 ## Releases
 
 [release-please](https://github.com/googleapis/release-please) makes the
 releases from Conventional Commits on `main` (`feat: ...`, `fix: ...`).
-CI uses the toolchain pinned in `toolchain.env`.
+CI runs `xl test` with the newest released toolchain.
 
 ## Used by
 

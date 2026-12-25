@@ -2,7 +2,7 @@
 // bytes.
 from "std" import String, Stream
 from "std/testing" import Suite, T, suiteInit, test, suiteRun, expectTrue, expectEqStr
-from "jsonrpc" import readMessage, frame, Message, Kind, quote, request, notification, response, errorResponse,
+from "github.com/hasirciogluhq/xl-jsonrpc" import readMessage, frame, Message, Kind, quote, request, notification, response, errorResponse,
     METHOD_NOT_FOUND
 
 @entry fn main() -> i32 {
